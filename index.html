@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Novel Roleplay AI</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      fontFamily: { sans: ['Sarabun', 'sans-serif'], serif: ['Noto Serif Thai', 'Sarabun', 'serif'] },
+      colors: { void: '#09090b', obsidian: '#111115', charcoal: '#18181f', slatecard: '#202029', cream: '#f3f1ec', muted: '#b8b5ad', accent: '#7c66f5', accenthover: '#6750e6' }
+    }
+  }
+}
+</script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#09090b;color:#f3f1ec;font-family:'Sarabun',sans-serif;margin:0;overflow:hidden}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:99px}
+.novel-prose{font-family:'Noto Serif Thai','Sarabun',serif;line-height:1.95;word-break:break-word}
+.novel-dialogue{color:#fff;font-weight:500;background:rgba(124,102,245,.18);border-radius:4px;padding:0 4px}
+.novel-action{color:#b7b3c9;font-style:italic}
+@keyframes pulseDot{0%,80%,100%{transform:scale(.6);opacity:.4}40%{transform:scale(1);opacity:1}}
+.dot-1{animation:pulseDot 1.4s infinite ease-in-out both;animation-delay:-.32s}
+.dot-2{animation:pulseDot 1.4s infinite ease-in-out both;animation-delay:-.16s}
+.dot-3{animation:pulseDot 1.4s infinite ease-in-out both}
+</style>
+</head>
+<body class="h-screen w-screen flex bg-void text-cream">
+
+<div id="sidebarBackdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/70 z-30 hidden lg:hidden"></div>
+
+<aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-obsidian border-r border-white/10 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+  <div class="p-4 flex items-center justify-between border-b border-white/5">
+    <div>
+      <h1 class="font-bold text-base text-cream">Novel Roleplay</h1>
+      <span class="text-[11px] text-emerald-400">● Gemini 2.5 Flash</span>
+    </div>
+    <button onclick="toggleSidebar(false)" class="lg:hidden p-2 rounded-lg text-muted hover:text-white">✕</button>
+  </div>
+
+  <div class="p-3">
+    <button onclick="createNewSession(true)" class="w-full py-2.5 px-4 rounded-xl bg-charcoal hover:bg-slatecard border border-white/10 text-cream font-medium text-sm flex items-center justify-center gap-2">
+      <span class="text-accent font-bold text-base">+</span>
+      <span>สร้างเรื่องใหม่ (แชทใหม่)</span>
+    </button>
+  </div>
+
+  <div class="px-4 pb-1 flex items-center justify-between text-xs text-muted/70">
+    <span>คลังนิยายที่บันทึกไว้</span>
+    <span id="sessionCountBadge">0</span>
+  </div>
+  <div id="sessionList" class="flex-1 overflow-y-auto px-3 space-y-1 pb-3"></div>
+
+  <div class="p-3 border-t border-white/10 space-y-2 bg-void/40">
+    <div class="flex gap-1.5">
+      <button type="button" onclick="exportAllData()" class="flex-1 py-1.5 px-2 rounded-lg bg-charcoal border border-white/10 text-[11px]">สำรองไฟล์ (.json)</button>
+      <label class="flex-1 py-1.5 px-2 rounded-lg bg-charcoal border border-white/10 text-[11px] text-center cursor-pointer">
+        <span>นำเข้าไฟล์</span>
+        <input type="file" accept=".json,application/json" class="hidden" onchange="importAllData(event)" />
+      </label>
+    </div>
+    <div class="text-[11px] text-muted/70 flex justify-between">
+      <span id="saveStatusText">พร้อมบันทึกอัตโนมัติ</span>
+      <span class="text-emerald-400">Auto-Save</span>
+    </div>
+  </div>
+</aside>
+
+<main class="flex-1 flex flex-col h-full relative overflow-hidden bg-void">
+  <div id="wallpaperLayer" class="absolute inset-0 bg-cover bg-center pointer-events-none z-0 opacity-0"></div>
+  <div id="wallpaperOverlay" class="absolute inset-0 bg-void pointer-events-none z-0" style="opacity:.85"></div>
+
+  <header class="relative z-20 h-14 px-3 sm:px-5 border-b border-white/10 bg-obsidian/85 backdrop-blur-md flex items-center justify-between gap-2 shrink-0">
+    <div class="flex items-center gap-2 min-w-0">
+      <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl text-muted hover:text-white">☰</button>
+      <div id="headerPartnerAvatar" class="w-8 h-8 rounded-full bg-charcoal border border-white/15 overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold text-accent">AI</div>
+      <div class="min-w-0">
+        <h2 id="headerTitle" class="font-semibold text-sm sm:text-base truncate">กำลังโหลด...</h2>
+        <p id="headerSubtitle" class="text-[11px] text-muted truncate">ผู้เล่น × คู่เล่น</p>
+      </div>
+    </div>
+    <button onclick="openSetupModal()" class="py-1.5 px-3 rounded-xl bg-accent/20 hover:bg-accent/30 border border-accent/40 text-indigo-200 text-xs sm:text-sm font-medium shrink-0">⚙ ตั้งค่า / รูปภาพ</button>
+  </header>
+
+  <div id="storyScrollContainer" class="relative z-10 flex-1 overflow-y-auto px-3 sm:px-6 py-5">
+    <div id="storyFeed" class="max-w-3xl mx-auto space-y-6 pb-8"></div>
+    <div id="typingIndicator" class="max-w-3xl mx-auto hidden pb-6">
+      <div class="flex items-start gap-3">
+        <div id="typingAvatar" class="w-9 h-9 rounded-full bg-charcoal border border-white/15 overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold text-accent">AI</div>
+        <div class="bg-obsidian/90 border border-white/10 rounded-2xl px-4 py-3 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-accent dot-1"></span>
+          <span class="w-2 h-2 rounded-full bg-accent dot-2"></span>
+          <span class="w-2 h-2 rounded-full bg-accent dot-3"></span>
+          <span class="text-xs text-muted ml-2">กำลังร่ายบทบรรยาย...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="relative z-20 bg-obsidian/95 border-t border-white/10 px-3 sm:px-6 py-3 shrink-0">
+    <div class="max-w-3xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="insertFormatting('&quot;','&quot;')" class="py-1.5 px-3 rounded-lg bg-charcoal hover:bg-slatecard border border-white/10 text-xs sm:text-sm font-medium"><span class="text-accent font-bold">“ ”</span> ใส่คำพูด</button>
+          <button type="button" onclick="insertFormatting('*','*')" class="py-1.5 px-3 rounded-lg bg-charcoal hover:bg-slatecard border border-white/10 text-xs sm:text-sm font-medium text-muted hover:text-cream"><span class="text-indigo-400 font-bold">* *</span> ใส่การกระทำ</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="continueBtn" onclick="continueStory()" class="py-1.5 px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-muted hover:text-cream">▶ เล่าต่อ</button>
+          <button type="button" id="regenBtn" onclick="regenerateLastTurn()" class="py-1.5 px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-muted hover:text-cream">↻ แต่งใหม่</button>
+        </div>
+      </div>
+      <div class="flex items-end gap-2">
+        <textarea id="userInput" rows="2" placeholder='พิมพ์บทบรรยาย *การกระทำ* หรือ "คำพูด"...' class="flex-1 rounded-2xl bg-charcoal border border-white/15 focus:border-accent focus:outline-none px-4 py-3 text-sm sm:text-base text-cream placeholder-muted/50 resize-none max-h-40"></textarea>
+        <button id="sendBtn" onclick="handleSend()" class="h-12 px-5 rounded-2xl bg-accent hover:bg-accenthover disabled:opacity-40 text-white font-semibold text-sm shrink-0">ส่งบท</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="setupModal" class="fixed inset-0 z-50 bg-black/80 hidden items-center justify-center p-3 overflow-y-auto">
+  <div class="bg-obsidian border border-white/15 rounded-2xl w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
+    <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between bg-charcoal/50">
+      <h3 class="font-bold text-base">ตั้งค่าเรื่อง ตัวละคร และพื้นหลัง</h3>
+      <button onclick="closeSetupModal()" class="p-1.5 text-muted hover:text-white">✕</button>
+    </div>
+    <div class="p-4 overflow-y-auto space-y-4 flex-1">
+      <div>
+        <label class="block text-xs text-muted mb-1">ชื่อเรื่อง / ชื่อแชท</label>
+        <input id="setupTitle" type="text" class="w-full rounded-xl bg-charcoal border border-white/10 px-3 py-2 text-sm text-cream" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="p-3 rounded-xl bg-charcoal/70 border border-white/10 space-y-2">
+          <div class="flex justify-between text-xs"><span class="text-indigo-300 font-semibold">ตัวละครของเรา</span><button type="button" onclick="clearAvatar('user')" class="text-rose-400">ลบรูป</button></div>
+          <div class="flex items-center gap-2.5">
+            <div id="previewUserAvatar" class="w-12 h-12 rounded-full bg-obsidian border border-white/15 overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold">เรา</div>
+            <div class="flex-1 space-y-1.5">
+              <input id="setupUserName" type="text" placeholder="ชื่อตัวละครเรา" class="w-full rounded-lg bg-obsidian border border-white/10 px-2.5 py-1 text-xs" />
+              <label class="inline-block px-2.5 py-1 rounded-lg bg-white/10 text-[11px] cursor-pointer">เลือกรูป<input type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event,'userAvatar')" /></label>
+            </div>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-charcoal/70 border border-white/10 space-y-2">
+          <div class="flex justify-between text-xs"><span class="text-purple-300 font-semibold">ตัวละครคู่เล่น</span><button type="button" onclick="clearAvatar('partner')" class="text-rose-400">ลบรูป</button></div>
+          <div class="flex items-center gap-2.5">
+            <div id="previewPartnerAvatar" class="w-12 h-12 rounded-full bg-obsidian border border-white/15 overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold">AI</div>
+            <div class="flex-1 space-y-1.5">
+              <input id="setupPartnerName" type="text" placeholder="ชื่อคู่เล่น" class="w-full rounded-lg bg-obsidian border border-white/10 px-2.5 py-1 text-xs" />
+              <label class="inline-block px-2.5 py-1 rounded-lg bg-white/10 text-[11px] cursor-pointer">เลือกรูป<input type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event,'partnerAvatar')" /></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="p-3 rounded-xl bg-charcoal/70 border border-white/10 space-y-2">
+        <div class="flex justify-between text-xs"><span class="text-muted font-semibold">ภาพพื้นหลังห้องแชท</span><button type="button" onclick="clearWallpaper()" class="text-rose-400">ลบพื้นหลัง</button></div>
+        <div class="flex items-center gap-3">
+          <div id="previewWallpaper" class="w-28 h-16 rounded-lg bg-obsidian border border-white/15 bg-cover bg-center flex items-center justify-center text-[11px] text-muted/60 shrink-0">ไม่มีภาพ</div>
+          <div class="flex-1 space-y-2">
+            <label class="inline-block px-3 py-1.5 rounded-lg bg-white/10 text-xs cursor-pointer">เลือกภาพพื้นหลัง<input type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event,'wallpaper')" /></label>
+            <div class="text-[11px] text-muted">ความมืดทับพื้นหลัง: <span id="overlayPercentLabel">85%</span></div>
+            <input id="setupOverlayOpacity" type="range" min="35" max="96" value="85" oninput="document.getElementById('overlayPercentLabel').textContent=this.value+'%'" class="w-full accent-accent" />
+          </div>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs text-muted mb-1">พล็อตเรื่อง / บทนำ / กติกา</label>
+        <textarea id="setupPrompt" rows="4" class="w-full rounded-xl bg-charcoal border border-white/10 px-3 py-2 text-xs text-cream leading-relaxed"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs text-muted mb-1">Gemini API Key (ใส่ครั้งเดียวเมื่อเปิดบน GitHub Pages)</label>
+        <input id="setupApiKey" type="password" placeholder="AIzaSy..." class="w-full rounded-xl bg-charcoal border border-white/10 px-3 py-2 text-xs text-cream" />
+      </div>
+    </div>
+    <div class="px-5 py-3 border-t border-white/10 bg-charcoal/50 flex justify-end gap-2">
+      <button type="button" onclick="closeSetupModal()" class="px-4 py-1.5 rounded-xl bg-white/5 text-sm text-muted">ยกเลิก</button>
+      <button type="button" onclick="saveSetupChanges()" class="px-5 py-1.5 rounded-xl bg-accent hover:bg-accenthover text-sm font-semibold text-white">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DB_NAME='NovelRoleplayDB_v3',STORE_NAME='sessions',LS_KEY='novel_rp_sessions_v3',LS_API_KEY='novel_rp_key_v3';
+const DEFAULT_PROMPT=`คุณคือผู้บรรยายนิยายโรลเพลภาษาไทย เขียนบรรยายฉาก อารมณ์ น้ำเสียง และบทสนทนาให้ลื่นไหลยาวและมีรายละเอียดเหมือนนิยายคุณภาพ ใช้ "..." สำหรับคำพูด และ *...* สำหรับการกระทำ ห้ามแย่งบังคับการตัดสินใจของตัวละครผู้เล่น`;
+let db=null,sessions=[],activeSessionId=null,isGenerating=false,draftSetup=null;
+
+function openDB(){return new Promise(r=>{if(!('indexedDB'in window))return r(null);try{const q=indexedDB.open(DB_NAME,1);q.onupgradeneeded=e=>{if(!e.target.result.objectStoreNames.contains(STORE_NAME))e.target.result.createObjectStore(STORE_NAME,{keyPath:'id'})};q.onsuccess=e=>r(e.target.result);q.onerror=()=>r(null)}catch{r(null)}})}
+
+async function persistAllSessions(){
+  try{localStorage.setItem(LS_KEY,JSON.stringify(sessions))}catch{}
+  if(db){await new Promise(r=>{try{const tx=db.transaction(STORE_NAME,'readwrite'),st=tx.objectStore(STORE_NAME);st.clear();sessions.forEach(s=>st.put(s));tx.oncomplete=()=>r(1);tx.onerror=()=>r(0)}catch{r(0)}})}
+  const el=document.getElementById('saveStatusText');if(el)el.textContent='บันทึกแล้ว '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+}
+
+async function loadAllSessions(){
+  db=await openDB();let arr=[];
+  if(db){arr=await new Promise(r=>{try{const q=db.transaction(STORE_NAME,'readonly').objectStore(STORE_NAME).getAll();q.onsuccess=()=>r(Array.isArray(q.result)?q.result:[]);q.onerror=()=>r([])}catch{r([])}})}
+  if(!arr.length){try{const raw=localStorage.getItem(LS_KEY);if(raw)arr=JSON.parse(raw)||[]}catch{}}
+  return arr.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+}
+
+function makeNewSessionObj(i=1){
+  return{id:'s_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),title:`บทที่ ${i} — เรื่องใหม่`,userName:'คุณ',partnerName:'เรย์',userAvatar:'',partnerAvatar:'',wallpaper:'',overlayOpacity:85,systemPrompt:DEFAULT_PROMPT,updatedAt:Date.now(),messages:[{role:'model',text:'*สายลมเย็นยามค่ำคืนพัดผ่านหน้าต่างไม้ เสียงฝนปรอยเบาๆ ก่อนที่เรย์จะหันมามองคุณ*\n\n"ในที่สุดคุณก็มาถึงจนได้... ข้างนอกฝนตกหนักขนาดนี้ นั่งพักก่อนสิ เรามีเรื่องต้องคุยกัน"'}]};
+}
+
+async function initApp(){
+  sessions=await loadAllSessions();
+  if(!sessions.length){sessions=[makeNewSessionObj(1)];await persistAllSessions()}
+  activeSessionId=sessions[0].id;renderAll();
+}
+const getActiveSession=()=>sessions.find(s=>s.id===activeSessionId)||sessions[0];
+function renderAll(){renderSessionList();renderActiveSession()}
+
+function renderSessionList(){
+  const list=document.getElementById('sessionList');
+  document.getElementById('sessionCountBadge').textContent=sessions.length;
+  list.innerHTML='';
+  sessions.forEach(s=>{
+    const active=s.id===activeSessionId,div=document.createElement('div');
+    div.className=`flex items-center justify-between gap-2 px-3 py-2 rounded-xl cursor-pointer ${active?'bg-accent/20 border border-accent/40 text-cream':'hover:bg-white/5 text-muted'}`;
+    div.onclick=()=>{activeSessionId=s.id;renderAll();toggleSidebar(false)};
+    const sp=document.createElement('span');sp.className='text-sm truncate flex-1';sp.textContent=s.title||'เรื่องใหม่';
+    const del=document.createElement('button');del.className='text-xs px-1.5 py-0.5 rounded hover:bg-rose-500/20 hover:text-rose-400';del.textContent='ลบ';
+    del.onclick=async e=>{e.stopPropagation();if(sessions.length<=1){const f=makeNewSessionObj(1);sessions=[f];activeSessionId=f.id}else{sessions=sessions.filter(x=>x.id!==s.id);if(activeSessionId===s.id)activeSessionId=sessions[0].id}await persistAllSessions();renderAll()};
+    div.append(sp,del);list.appendChild(div);
+  });
+}
+
+function renderAvatarEl(el,img,fb){if(!el)return;if(img)el.innerHTML=`<img src="${img}" class="w-full h-full object-cover"/>`;else el.textContent=(fb||'AI').slice(0,2)}
+
+function formatNovelText(raw){
+  let s=String(raw).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  s=s.replace(/\*([^*\n]+)\*/g,'<span class="novel-action">*$1*</span>');
+  s=s.replace(/(&quot;|“|")([^"&”\n]+)(&quot;|”|")/g,'<span class="novel-dialogue">“$2”</span>');
+  return s;
+}
+
+function renderActiveSession(){
+  const s=getActiveSession();if(!s)return;
+  document.getElementById('headerTitle').textContent=s.title||'นิยายโรลเพล';
+  document.getElementById('headerSubtitle').textContent=`${s.userName||'คุณ'} × ${s.partnerName||'เรย์'}`;
+  renderAvatarEl(document.getElementById('headerPartnerAvatar'),s.partnerAvatar,s.partnerName);
+  renderAvatarEl(document.getElementById('typingAvatar'),s.partnerAvatar,s.partnerName);
+  const wp=document.getElementById('wallpaperLayer'),ov=document.getElementById('wallpaperOverlay');
+  if(s.wallpaper){wp.style.backgroundImage=`url("${s.wallpaper}")`;wp.style.opacity='1'}else{wp.style.backgroundImage='none';wp.style.opacity='0'}
+  ov.style.opacity=(Number(s.overlayOpacity??85))/100;
+  const feed=document.getElementById('storyFeed');feed.innerHTML='';
+  (s.messages||[]).forEach(m=>{
+    const u=m.role==='user',row=document.createElement('div');
+    row.className=`flex items-start gap-3 ${u?'flex-row-reverse':''}`;
+    const av=document.createElement('div');
+    av.className=`w-9 h-9 rounded-full border border-white/15 overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold ${u?'bg-indigo-950 text-indigo-200':'bg-charcoal text-purple-200'}`;
+    renderAvatarEl(av,u?s.userAvatar:s.partnerAvatar,u?s.userName:s.partnerName);
+    const b=document.createElement('div');
+    b.className=`max-w-[85%] rounded-2xl px-4 py-3 border ${u?'bg-indigo-950/85 border-indigo-400/25':'bg-obsidian/90 border-white/10'}`;
+    const lb=document.createElement('div');
+    lb.className=`text-[11px] font-semibold mb-1 ${u?'text-indigo-300 text-right':'text-purple-300'}`;
+    lb.textContent=u?(s.userName||'เรา'):(s.partnerName||'คู่เล่น');
+    const pr=document.createElement('div');pr.className='novel-prose text-sm sm:text-base whitespace-pre-wrap';pr.innerHTML=formatNovelText(m.text||'');
+    b.append(lb,pr);row.append(av,b);feed.appendChild(row);
+  });
+  const c=document.getElementById('storyScrollContainer');requestAnimationFrame(()=>{c.scrollTop=c.scrollHeight});
+}
+
+function toggleSidebar(o){
+  document.getElementById('sidebar').classList.toggle('-translate-x-full',!o);
+  document.getElementById('sidebarBackdrop').classList.toggle('hidden',!o);
+}
+
+function insertFormatting(pre,suf){
+  const t=document.getElementById('userInput'),st=t.selectionStart??t.value.length,en=t.selectionEnd??t.value.length,sel=t.value.slice(st,en);
+  t.value=t.value.slice(0,st)+pre+sel+suf+t.value.slice(en);t.focus();
+  const p=st+pre.length+sel.length;t.setSelectionRange(p,p);
+}
+
+async function createNewSession(openM=false){
+  const f=makeNewSessionObj(sessions.length+1);sessions.unshift(f);activeSessionId=f.id;
+  await persistAllSessions();renderAll();toggleSidebar(false);if(openM)openSetupModal();
+}
+
+  function openSetupModal(){
+  const s=getActiveSession();
+  draftSetup={title:s.title,userName:s.userName,partnerName:s.partnerName,userAvatar:s.userAvatar,partnerAvatar:s.partnerAvatar,wallpaper:s.wallpaper,overlayOpacity:s.overlayOpacity??85,systemPrompt:s.systemPrompt||DEFAULT_PROMPT};
+  document.getElementById('setupTitle').value=draftSetup.title;
+  document.getElementById('setupUserName').value=draftSetup.userName;
+  document.getElementById('setupPartnerName').value=draftSetup.partnerName;
+  document.getElementById('setupPrompt').value=draftSetup.systemPrompt;
+  document.getElementById('setupOverlayOpacity').value=draftSetup.overlayOpacity;
+  document.getElementById('overlayPercentLabel').textContent=draftSetup.overlayOpacity+'%';
+  document.getElementById('setupApiKey').value=localStorage.getItem(LS_API_KEY)||'';
+  refreshPreviews();
+  const m=document.getElementById('setupModal');m.classList.remove('hidden');m.classList.add('flex');
+}
+function closeSetupModal(){const m=document.getElementById('setupModal');m.classList.add('hidden');m.classList.remove('flex');draftSetup=null}
+function refreshPreviews(){
+  if(!draftSetup)return;
+  renderAvatarEl(document.getElementById('previewUserAvatar'),draftSetup.userAvatar,draftSetup.userName);
+  renderAvatarEl(document.getElementById('previewPartnerAvatar'),draftSetup.partnerAvatar,draftSetup.partnerName);
+  const w=document.getElementById('previewWallpaper');
+  if(draftSetup.wallpaper){w.style.backgroundImage=`url("${draftSetup.wallpaper}")`;w.textContent=''}else{w.style.backgroundImage='none';w.textContent='ไม่มีภาพ'}
+}
+function clearAvatar(r){if(!draftSetup)return;if(r==='user')draftSetup.userAvatar='';else draftSetup.partnerAvatar='';refreshPreviews()}
+function clearWallpaper(){if(!draftSetup)return;draftSetup.wallpaper='';refreshPreviews()}
+
+function compressImg(file,max,q){
+  return new Promise((res,rej)=>{
+    const rd=new FileReader();
+    rd.onload=e=>{const im=new Image();im.onload=()=>{let{width:w,height:h}=im;if(w>max||h>max){if(w>=h){h=Math.round(h*max/w);w=max}else{w=Math.round(w*max/h);h=max}}const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);res(cv.toDataURL('image/jpeg',q))};im.onerror=rej;im.src=e.target.result};
+    rd.onerror=rej;rd.readAsDataURL(file);
+  });
+}
+async function handleImageUpload(ev,key){
+  const f=ev.target.files?.[0];if(!f||!draftSetup)return;
+  try{draftSetup[key]=await compressImg(f,key==='wallpaper'?1280:300,key==='wallpaper'?.78:.85);refreshPreviews()}catch{alert('โหลดรูปไม่สำเร็จ')}finally{ev.target.value=''}
+}
+
+async function saveSetupChanges(){
+  const s=getActiveSession();if(!s||!draftSetup)return;
+  s.title=document.getElementById('setupTitle').value.trim()||'เรื่องใหม่';
+  s.userName=document.getElementById('setupUserName').value.trim()||'คุณ';
+  s.partnerName=document.getElementById('setupPartnerName').value.trim()||'เรย์';
+  s.userAvatar=draftSetup.userAvatar;s.partnerAvatar=draftSetup.partnerAvatar;s.wallpaper=draftSetup.wallpaper;
+  s.overlayOpacity=Number(document.getElementById('setupOverlayOpacity').value||85);
+  s.systemPrompt=document.getElementById('setupPrompt').value.trim()||DEFAULT_PROMPT;
+  s.updatedAt=Date.now();
+  const k=document.getElementById('setupApiKey').value.trim();
+  if(k)localStorage.setItem(LS_API_KEY,k);else localStorage.removeItem(LS_API_KEY);
+  sessions.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  await persistAllSessions();renderAll();closeSetupModal();
+}
+
+async function callGemini25(s){
+  const key=(localStorage.getItem(LS_API_KEY)||'').trim();
+  const url=key?`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`:'/api/gemini/v1beta/models/gemini-2.5-flash:generateContent';
+  const sys=`ตัวละครผู้เล่น: ${s.userName}\nตัวละครคู่เล่น: ${s.partnerName}\n\n${s.systemPrompt}`;
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:s.messages.map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.text}]})),generationConfig:{temperature:.92,topP:.95,maxOutputTokens:8192}})});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok){
+    if(!key&&(res.status===404||res.status===401||res.status===403))throw new Error('กรุณากด "⚙ ตั้งค่า / รูปภาพ" ด้านบนขวา แล้วใส่ Gemini API Key ก่อนเริ่มเล่นบน GitHub Pages ครับ');
+    throw new Error(data?.error?.message||`HTTP ${res.status}`);
+  }
+  return data?.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim()||'...';
+}
+
+function setBusy(b){
+  isGenerating=b;document.getElementById('sendBtn').disabled=b;document.getElementById('continueBtn').disabled=b;document.getElementById('regenBtn').disabled=b;
+  document.getElementById('typingIndicator').classList.toggle('hidden',!b);
+}
+
+async function runTurn(userText,replaceLastModel=false){
+  if(isGenerating)return;
+  const s=getActiveSession();
+  if(replaceLastModel){
+    if(s.messages.length&&s.messages[s.messages.length-1].role==='model')s.messages.pop();
+    if(!s.messages.length||s.messages[s.messages.length-1].role!=='user')s.messages.push({role:'user',text:'*เริ่มฉากนี้ใหม่อีกครั้ง*'});
+  }else if(userText){
+    s.messages.push({role:'user',text:userText});
+  }
+  s.updatedAt=Date.now();sessions.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  await persistAllSessions();renderAll();setBusy(true);
+  try{const reply=await callGemini25(s);s.messages.push({role:'model',text:reply})}
+  catch(e){s.messages.push({role:'model',text:`*แจ้งเตือน:* ${e.message}`})}
+  finally{s.updatedAt=Date.now();await persistAllSessions();renderAll();setBusy(false)}
+}
+
+function handleSend(){const el=document.getElementById('userInput'),t=el.value.trim();if(!t)return;el.value='';runTurn(t,false)}
+function continueStory(){runTurn('*เล่าเหตุการณ์และบทสนทนาในฉากนี้ต่อไปอีกอย่างละเอียด*',false)}
+function regenerateLastTurn(){runTurn('',true)}
+
+function exportAllData(){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({sessions},null,2)],{type:'application/json'}));
+  a.download=`novel-rp-${Date.now()}.json`;a.click();
+}
+function importAllData(ev){
+  const f=ev.target.files?.[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=async e=>{try{const p=JSON.parse(e.target.result),arr=Array.isArray(p)?p:p?.sessions;if(!Array.isArray(arr)||!arr.length)throw 0;const m=new Map(sessions.map(x=>[x.id,x]));arr.forEach(x=>{if(x?.id)m.set(x.id,x)});sessions=[...m.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));activeSessionId=sessions[0].id;await persistAllSessions();renderAll();alert('นำเข้าข้อมูลสำเร็จ')}catch{alert('ไฟล์ไม่ถูกต้อง')}finally{ev.target.value=''}};
+  rd.readAsText(f);
+}
+
+initApp();
+</script>
+</body>
+</html>
